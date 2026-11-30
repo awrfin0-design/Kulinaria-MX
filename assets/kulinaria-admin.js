@@ -245,7 +245,7 @@
 
   function mount(el) {
     var lang = el.getAttribute('data-lang') === 'en' ? 'en' : 'es', T = STR[lang], cutoff = +el.getAttribute('data-cutoff-hour') || 10;
-    var endpoint = el.getAttribute('data-endpoint') || '';
+    var endpoint = el.getAttribute('data-endpoint') || '', acid = el.getAttribute('data-acid') || '', atoken = el.getAttribute('data-atoken') || '', who = function () { return '&acid=' + encodeURIComponent(acid) + '&atoken=' + encodeURIComponent(atoken); };
     var recipes = normalizeRecipes(window.KX_RECIPES || { dishes: {} });
     var now = new Date();
     var adminKey = '', S = { showOrders: false, eday: '', fmsg: '', fbad: false, disc: null, discMsg: '', discBad: false, tab: 0, year: now.getFullYear(), month: now.getMonth(), mode: 'week', week: ymd(addDays(mondayOf(now), 7)), buffer: 5, data: null };
@@ -363,7 +363,7 @@
     var dErr = function (j) { return j.error === 'no_token' ? T.dErrTok : j.error === 'bad_code' ? T.dErrCode : j.error === 'bad_value' ? T.dErrVal : j.error === 'bad_uses' ? T.dErrUses : T.dErr + (j.detail || j.error || ''); };
     var dCall = function (params, cb) {
       var q = Object.keys(params).map(function (k) { return k + '=' + encodeURIComponent(params[k]); }).join('&');
-      fetch(endpoint + (endpoint.indexOf('?') > -1 ? '&' : '?') + 'key=' + encodeURIComponent(adminKey) + '&' + q).then(function (r) { return r.json(); }).then(cb).catch(function () { cb({ ok: false, error: 'net', detail: T.error }); });
+      fetch(endpoint + (endpoint.indexOf('?') > -1 ? '&' : '?') + 'key=' + encodeURIComponent(adminKey) + who() + '&' + q).then(function (r) { return r.json(); }).then(cb).catch(function () { cb({ ok: false, error: 'net', detail: T.error }); });
     };
     var dLoad = function () { if (!endpoint) return; dCall({ action: 'discounts' }, function (j) { if (j.ok) S.disc = j.discounts || []; else { S.disc = []; S.discMsg = dErr(j); S.discBad = true; } if (S.tab === 4) render(); }); };
     function viewFinance() {
@@ -551,7 +551,7 @@
       adminKey = key || '';
       if (!endpoint) { S.data = demoData(now, recipes); render(); return; }
       if (!silent || !S.data) el.innerHTML = '<p class="adm-empty">' + T.loading + '</p>';
-      var url = endpoint + (endpoint.indexOf('?') > -1 ? '&' : '?') + 'action=admin&key=' + encodeURIComponent(key || '');
+      var url = endpoint + (endpoint.indexOf('?') > -1 ? '&' : '?') + 'action=admin&key=' + encodeURIComponent(key || '') + who();
       var fail = function () {                 // network error, timeout or an error page from the script: keep the session and the data on screen
         if (!(tries > 0)) { setTimeout(function () { load(key, true, 1); }, 2500); return; }
         if (S.data) { S.loadErr = true; render(); } else gate(T.error);

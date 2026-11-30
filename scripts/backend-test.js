@@ -17,7 +17,7 @@ const mkSheet = (n) => { const rows = []; const sh = { name: n, rows,
 const ss = { getSheetByName: (n) => sheets[n] || null, insertSheet: (n) => { sheets[n] = mkSheet(n); return sheets[n]; } };
 ['Clientes', 'Pedidos', 'Platillos', 'Recetas'].forEach((n) => { sheets[n] = mkSheet(n); sheets[n].rows.push(['h']); });
 const SECRET = 'topsecret';
-const props = { WEBHOOK_KEY: 'k', ADMIN_KEY: 'adm', ALERT_EMAILS: 'a@b.c', PROFILE_SECRET: SECRET, SITE_URL: 'https://kulinariamx.com' };
+const props = { ADMIN_LOGIN: 'off', WEBHOOK_KEY: 'k', ADMIN_KEY: 'adm', ALERT_EMAILS: 'a@b.c', PROFILE_SECRET: SECRET, SITE_URL: 'https://kulinariamx.com' };
 const token = (cid) => crypto.createHmac('sha256', SECRET).update(String(cid)).digest('hex');
 const env = { SpreadsheetApp: { getActiveSpreadsheet: () => ss }, PropertiesService: { getScriptProperties: () => ({ getProperty: (k) => props[k] }) },
   LockService: { getScriptLock: () => ({ waitLock() {}, releaseLock() {} }) }, ContentService: { createTextOutput: (s) => ({ s, setMimeType() { return this; } }), MimeType: { JSON: 1 } },
@@ -106,6 +106,14 @@ ok('Resumen: starts with the general totals (orders, paid, sales, average ticket
 ok('Resumen: lists the dishes to cook per weekday with totals', new RegExp('^' + P + '\\|1\\|0\\|0\\|0\\|0\\|1$', 'm').test(res));
 ok('Resumen: totals for all weeks and active plans', /Planes activos \(clientes\)\|1/.test(res) && /2026-11-23\|1\|0\|1\|0/.test(res), res.slice(-300));
 const adm = J(fn.doGet({ parameter: { action: 'admin', key: 'adm' } }));
+// admin access = password AND a signed token that the theme only issues to a signed-in customer on the e-mail list
+delete props.ADMIN_LOGIN;
+const aTok = (cid) => crypto.createHmac('sha256', SECRET).update(String(cid) + ':admin').digest('hex');
+ok('admin: the password alone is not enough any more (an allowed, signed-in e-mail is also needed)', J(fn.doGet({ parameter: { action: 'admin', key: 'adm' } })).error === 'forbidden');
+ok('admin: a wrong password is refused even with a valid token', J(fn.doGet({ parameter: { action: 'admin', key: 'nope', acid: '5', atoken: aTok(5) } })).error === 'forbidden');
+ok('admin: a forged or someone else\'s token is refused', J(fn.doGet({ parameter: { action: 'admin', key: 'adm', acid: '5', atoken: aTok(6) } })).error === 'forbidden' && J(fn.doGet({ parameter: { action: 'admin', key: 'adm', acid: '5', atoken: token(5) } })).error === 'forbidden');
+ok('admin: password + the signed token of the signed-in allowed e-mail opens it', J(fn.doGet({ parameter: { action: 'admin', key: 'adm', acid: '5', atoken: aTok(5) } })).ok === true);
+props.ADMIN_LOGIN = 'off';
 ok('admin export: every order carries what to cook each delivery week (skipped week is empty)', adm.ok && adm.orders[0].byWeek['2026-11-23'].length === 0 && adm.orders[0].byWeek['2026-11-16'].length === 3 && adm.orders[0].cid === '5', JSON.stringify(adm.orders[0].byWeek).slice(0, 200));
 
 // ------------------------------------------------------------ 6. reminders (fixed dates; rows seeded by hand)

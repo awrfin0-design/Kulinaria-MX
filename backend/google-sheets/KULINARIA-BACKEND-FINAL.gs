@@ -70,9 +70,20 @@ function doGet(e) {
   if (/^discount/.test(String(params.action || ''))) return out_(discountApi_(params));
   if (/^(expense|sample|lead|circle)_/.test(String(params.action || ''))) return out_(adminApi_(params));
   if (params.action !== 'admin') return out_({ ok: true, service: 'kulinaria-sheets' });
-  var key = PropertiesService.getScriptProperties().getProperty('ADMIN_KEY');
-  if (!key || params.key !== key) return out_({ ok: false, error: 'forbidden' });
+  if (!adminOk_(params)) return out_({ ok: false, error: 'forbidden' });
   return out_(adminData_());
+}
+
+/** Admin access = the ADMIN_KEY password AND a signed-in customer whose e-mail is on the theme's list (the theme signs "<customer id>:admin" with
+ *  PROFILE_SECRET only for those e-mails). Set the script property ADMIN_LOGIN = off to require just the password. */
+function adminOk_(p) {
+  var pr = PropertiesService.getScriptProperties(), key = pr.getProperty('ADMIN_KEY');
+  if (!key || p.key !== key) return false;
+  if (String(pr.getProperty('ADMIN_LOGIN') || '').toLowerCase() === 'off') return true;
+  var secret = pr.getProperty('PROFILE_SECRET'), cid = String(p.acid || ''), tok = String(p.atoken || '');
+  if (!secret || !cid || !tok) return false;
+  var hex = Utilities.computeHmacSha256Signature(cid + ':admin', secret).map(function (b) { return ('0' + (b & 0xff).toString(16)).slice(-2); }).join('');
+  return hex === tok;
 }
 
 function adminData_() {
@@ -664,8 +675,7 @@ function shopifyGql_(query, variables) {
   return { data: body.data };
 }
 function discountApi_(p) {
-  var key = PropertiesService.getScriptProperties().getProperty('ADMIN_KEY');
-  if (!key || p.key !== key) return { ok: false, error: 'forbidden' };
+  if (!adminOk_(p)) return { ok: false, error: 'forbidden' };
   var act = String(p.action), r;
   if (act === 'discounts') {
     r = shopifyGql_('{ discountNodes(first: 50, reverse: true, query: "method:code") { nodes { id discount { __typename ... on DiscountCodeBasic { title status usageLimit asyncUsageCount startsAt endsAt codes(first: 1) { nodes { code } } customerGets { value { __typename ... on DiscountPercentage { percentage } ... on DiscountAmount { amount { amount } } } } } } } } }');
@@ -714,8 +724,7 @@ function loadExpenses_() {
   return sh.getRange(2, 1, sh.getLastRow() - 1, 5).getValues().map(function (r) { return { date: weekStr_(r[0]), concept: String(r[1]), cat: String(r[2]), amount: Number(r[3]) || 0, id: String(r[4]) }; }).filter(function (x) { return x.id; });
 }
 function adminApi_(p) {
-  var key = PropertiesService.getScriptProperties().getProperty('ADMIN_KEY');
-  if (!key || p.key !== key) return { ok: false, error: 'forbidden' };
+  if (!adminOk_(p)) return { ok: false, error: 'forbidden' };
   var act = String(p.action), lock = LockService.getScriptLock();
   if (/^circle_/.test(act)) return circleAdmin_(p);
   if (act === 'expense_new') {

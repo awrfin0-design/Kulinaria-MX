@@ -16,7 +16,7 @@
 <section class="admin-hub" {{ section.shopify_attributes }}>
   <div class="admin-hub__wrap">
     {%- if allowed -%}
-      <div data-admin-hub data-endpoint="{{ endpoint | escape }}" data-cutoff-hour="{{ settings.cutoff_hour | default: 10 }}" data-lang="{{ request.locale.iso_code | default: 'es' }}" data-email="{{ customer.email | escape }}">
+      <div data-admin-hub data-acid="{{ customer.id }}" data-atoken="{{ customer.id | append: ':admin' | hmac_sha256: shop.metafields.kulinaria.profile_secret.value }}" data-endpoint="{{ endpoint | escape }}" data-cutoff-hour="{{ settings.cutoff_hour | default: 10 }}" data-lang="{{ request.locale.iso_code | default: 'es' }}" data-email="{{ customer.email | escape }}">
         <p class="adm-empty">{{ 'admin.loading' | t }}</p>
       </div>
     {%- elsif customer -%}

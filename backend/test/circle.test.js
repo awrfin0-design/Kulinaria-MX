@@ -5,7 +5,7 @@ const dir = path.join(__dirname, '..', 'google-sheets');
 let pass = 0, fail = 0; const ok = (name, c, d) => { if (c) pass++; else { fail++; console.log('FAIL', name, d !== undefined ? JSON.stringify(d) : ''); } };
 
 // ---------- fake Apps Script ----------
-const mails = []; const props = { ALERT_EMAILS: 'owner@kulinariamx.com', SHOP_URL: 'https://kulinariamx.com', CLASS_VARIANT_ID: '555', PROFILE_SECRET: 's', ADMIN_KEY: 'k' };
+const mails = []; const props = { ADMIN_LOGIN: 'off', ALERT_EMAILS: 'owner@kulinariamx.com', SHOP_URL: 'https://kulinariamx.com', CLASS_VARIANT_ID: '555', PROFILE_SECRET: 's', ADMIN_KEY: 'k' };
 const book = {};   // sheetName -> array of rows (row 0 = headers)
 class Range { constructor(sh, r, c, nr, nc) { this.sh = sh; this.r = r; this.c = c; this.nr = nr || 1; this.nc = nc || 1; }
   getValues() { const out = []; for (let i = 0; i < this.nr; i++) { const row = this.sh.rows[this.r - 1 + i] || []; out.push(Array.from({ length: this.nc }, (_, j) => row[this.c - 1 + j] === undefined ? '' : row[this.c - 1 + j])); } return out; }
